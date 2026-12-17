@@ -1,0 +1,25 @@
+<html>
+<head>
+    <title>Chat with LLM</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+        $(document).ready(function() {
+            $("form").submit(function(event) {
+                event.preventDefault();
+                var question = $("#question").val();
+                $.get("http://localhost:8000/chat", { question: question }, function(data) {
+                    alert("Answer: " + data.answer);
+                });
+            });
+        });
+    </script>
+
+<body>
+    <h1>Chat with LLM</h1>
+    <form action="/chat" method="get">
+        <label for="question">Question:</label>
+        <input type="text" id="question" name="question">
+        <input type="submit" value="Submit">
+    </form>
+</body>
+</html>
