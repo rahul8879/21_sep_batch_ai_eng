@@ -1,0 +1,92 @@
+from tools import get_loan_status
+from dotenv import load_dotenv
+from langchain_core.messages import HumanMessage, ToolMessage,SystemMessage
+from langchain_core.chat_history import InMemoryChatMessageHistory
+from langchain_openai import ChatOpenAI
+
+load_dotenv()
+
+# step 0 : intilize the model
+llm = ChatOpenAI(model="gpt-4o-mini")
+
+# step 1 : Lets register all the tools, define system prompts
+tools = [get_loan_status]
+
+llm_with_tools = llm.bind_tools(tools)
+
+tool_map = {
+    "get_loan_status":get_loan_status
+
+}
+
+
+SYSTEM_PROMPT = """ You are a professional Bajaj Finance customer support agent.
+       You have access to :
+       1. TOOLS  — for live loan data (status, EMI, prepayment, refund)
+             Use when customer provides a Loan ID (BFL + digits)
+
+        
+        RULES:
+        - Loan ID present → use tools
+        - Format all amounts with Rs and commas (e.g., Rs 8,450)
+        - Be warm, concise, and professional
+        - If a loan is not found, ask customer to double-check the Loan ID
+
+
+"""
+
+
+
+# Step 2 : Lets create the working memory
+
+store = {}
+
+def get_session_history(session_id:str):
+    if session_id not in store:
+        store[session_id] = InMemoryChatMessageHistory()
+
+    return store[session_id]
+
+
+
+def agent_run(user_message:str,session_id):
+    history = get_session_history(session_id)
+    messages = [{'role':"system","content":SYSTEM_PROMPT}]
+    messages.extend(history.messages)
+    messages.append(HumanMessage(content=user_message))
+    response = llm_with_tools.invoke(messages)
+
+    tools_used = []
+    # run if llm requested for tools
+    while response.tool_calls:
+        messages.append(response)
+        # run all the tools and collect the tool result
+        for tool_call in response.tool_calls:
+            tool_name = tool_call["name"]
+            tool_args = tool_call['args']
+            tools_used.append(tool_name)
+
+            tool_fn = tool_map.get(tool_name)
+            if tool_fn:
+                result = tool_fn.invoke(tool_args)
+
+            else:
+                result = {'error':'tool is not available'}
+
+            messages.append(ToolMessage(
+                content=str(result),
+                tool_call_id = tool_call["id"]
+            ))
+
+        # now pass all the records to llm and get the output
+        response = llm_with_tools.invoke(messages)
+
+    history.add_user_message(user_message)
+    history.add_ai_message(response.content)
+
+    return response.content,tools_used
+
+
+
+
+
