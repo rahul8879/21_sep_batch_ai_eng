@@ -1,4 +1,4 @@
-from tools import get_loan_status
+from tools import get_loan_status, get_emi_schedule,process_refund_request,calculate_prepayment
 from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage, ToolMessage,SystemMessage
 from langchain_core.chat_history import InMemoryChatMessageHistory
@@ -10,13 +10,15 @@ load_dotenv()
 llm = ChatOpenAI(model="gpt-4o-mini")
 
 # step 1 : Lets register all the tools, define system prompts
-tools = [get_loan_status]
+tools = [get_loan_status, get_emi_schedule, process_refund_request, calculate_prepayment]
 
 llm_with_tools = llm.bind_tools(tools)
 
 tool_map = {
-    "get_loan_status":get_loan_status
-
+    "get_loan_status": get_loan_status,
+    "get_emi_schedule": get_emi_schedule,
+    "process_refund_request": process_refund_request,
+    "calculate_prepayment": calculate_prepayment
 }
 
 
@@ -32,7 +34,6 @@ SYSTEM_PROMPT = """ You are a professional Bajaj Finance customer support agent.
         - Be warm, concise, and professional
         - If a loan is not found, ask customer to double-check the Loan ID
 
-
 """
 
 
@@ -46,6 +47,8 @@ def get_session_history(session_id:str):
         store[session_id] = InMemoryChatMessageHistory()
 
     return store[session_id]
+
+
 
 
 
